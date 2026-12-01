@@ -348,6 +348,14 @@ Uruchomienie wyłącznie testów niewymagających Dockera (jednostkowych i smoke
 ```powershell
 .venv\Scripts\python.exe -m pytest -v -m "unit or smoke"
 ```
+## Continous Integration
+W ramach CI dodano automatyczne uruchamianie testów po push lub pull request na branchu main. Pipeline automatycznie pobiera kod, przygotowuje środowisko testowo, instalująć zależności oraz uruchamia wszystkie testy. W przypadku naszej aplikacji pipeline wykonuje pracę na serwerze ubuntu-latest. Który konfiguruję Python w wersji 3.11 oraz pobiera zależnośći przy wykorzystaniu pip install. Następnie uruchamia testy wykorzysując: pytest -v
+
+Jako narzędzie do CI wykorzystano Github Actions
+lokalizacja pliku:
+```
+.github\workflows\tests.yml
+```
 
 ## Zatrzymanie
 
