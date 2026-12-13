@@ -1,6 +1,8 @@
 import re
+from datetime import datetime, timedelta, timezone
 
 from flask import Blueprint, jsonify, request
+from flask_limiter.util import get_remote_address
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
@@ -13,15 +15,31 @@ from app.auth.service import (
     verify_password,
 )
 from app.database import get_session
+from app.limiter import limiter
 from app.models import User, UserRole
 
 
 auth_bp = Blueprint("auth", __name__)
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 MIN_PASSWORD_LENGTH = 12
+# Higher than the per IP and email limit, so one address cannot lock an account
+# quickly; it stops guessing spread over many addresses.
+MAX_LOGIN_ATTEMPTS = 20
+LOCKOUT_DURATION = timedelta(minutes=15)
+# One message for every failure, so it does not reveal which accounts exist.
+LOGIN_FAILED = "Invalid credentials or too many attempts. Try again later."
+# Checked when there is no usable account, so response time does not reveal it.
+DUMMY_HASH = hash_password("dummy-password")
+
+
+def _ip_and_email() -> str:
+    data = request.get_json(silent=True)
+    email = data.get("email") if isinstance(data, dict) else None
+    return f"{get_remote_address()}:{str(email).strip().lower()}"
 
 
 @auth_bp.post("/register")
+@limiter.limit("10 per hour")
 def register():
     data = request.get_json(silent=True) or {}
     if not isinstance(data, dict):
@@ -63,17 +81,41 @@ def register():
 
 
 @auth_bp.post("/login")
+# Every attempt counts, before the password check. Counting only failures
+# (deduct_when) lets parallel requests pass the limit.
+@limiter.limit("100 per 15 minutes")
+@limiter.limit("10 per 15 minutes", key_func=_ip_and_email)
 def login():
-    data = request.get_json(silent=True) or {}
-    user = get_session().scalar(
-        select(User).where(
-            User.email == data.get("email", "").strip().lower()
-        )
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(error="request body must be an object"), 400
+    email = data.get("email")
+    password = data.get("password")
+    if not isinstance(email, str) or not isinstance(password, str):
+        return jsonify(error="email and password are required"), 400
+
+    session = get_session()
+    # The row lock stops parallel requests from slipping past the counter.
+    user = session.scalar(
+        select(User)
+        .where(User.email == email.strip().lower())
+        .with_for_update()
     )
-    if user is None or not verify_password(
-        data.get("password", ""), user.password_hash
-    ):
-        return jsonify(error="Invalid credentials"), 401
+    now = datetime.now(timezone.utc)
+    if user is None or (user.locked_until and user.locked_until > now):
+        verify_password(password, DUMMY_HASH)
+        return jsonify(error=LOGIN_FAILED), 401
+    if not verify_password(password, user.password_hash):
+        user.failed_login_attempts += 1
+        if user.failed_login_attempts >= MAX_LOGIN_ATTEMPTS:
+            user.failed_login_attempts = 0
+            user.locked_until = now + LOCKOUT_DURATION
+        session.commit()
+        return jsonify(error=LOGIN_FAILED), 401
+
+    user.failed_login_attempts = 0
+    user.locked_until = None
+    session.commit()
     return _tokens(user)
 
 

@@ -1,12 +1,13 @@
 import os
 from pathlib import Path
 
-from flask import Flask
+from flask import Flask, jsonify
 from flask_cors import CORS
 from dotenv import load_dotenv
 
 from .api import api_bp
 from .database import init_app
+from .limiter import limiter
 
 
 load_dotenv()
@@ -27,6 +28,12 @@ def create_app(test_config: dict | None = None) -> Flask:
         app.config.update(test_config)
 
     init_app(app)
+    limiter.init_app(app)
+
+    @app.errorhandler(429)
+    def too_many_requests(_error):
+        return jsonify(error="Too many attempts. Try again later."), 429
+
     app.register_blueprint(api_bp)
     origins = [
         origin.strip()

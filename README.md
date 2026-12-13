@@ -139,6 +139,25 @@ Invoke-RestMethod `
 
 ### Logowanie
 
+Limity logowania:
+
+- 10 prób na 15 minut dla pary adres IP i e-mail (potem `429`),
+- 100 prób na 15 minut z jednego adresu IP (potem `429`),
+- do limitów liczy się każda próba, także udana,
+- 20 błędów z rzędu, z dowolnych adresów, blokuje konto na 15 minut.
+
+Rejestracja: 10 żądań na godzinę z jednego adresu IP.
+
+Nieudane logowanie zwraca `401` z tym samym komunikatem, także dla
+zablokowanego i nieistniejącego konta. Administrator może odblokować konto:
+
+```powershell
+.venv\Scripts\python.exe -m db.unlock client@example.com
+```
+
+Liczniki IP są w pamięci procesu (restart je zeruje). Przy kilku workerach
+potrzebny jest wspólny magazyn, a za reverse proxy `ProxyFix`.
+
 ```powershell
 $body = @{
     email = "client@example.com"
