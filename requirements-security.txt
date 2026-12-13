@@ -1,0 +1,2 @@
+# Narzędzia do kontroli bezpieczeństwa kodu
+bandit==1.9.4

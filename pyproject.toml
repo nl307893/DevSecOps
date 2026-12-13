@@ -7,3 +7,7 @@ markers = [
     "security: Security and authorization tests",
     "smoke: Smoke tests for running application endpoints",
 ]
+
+[tool.bandit.assert_used]
+# pytest wymaga assert; B101 pozostaje aktywny dla kodu aplikacji
+skips = ["*tests/test_*.py", "*tests/conftest.py"]

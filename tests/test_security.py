@@ -58,17 +58,17 @@ def test_password_length_policy_enforced_on_register_and_password_change(
 ) -> None:
     short_register_response = client.post(
         "/api/auth/register",
-        json={"email": "short-pass@example.com", "password": "short"},
+        json={"email": "short-pass@example.com", "password": "short"},  # nosec B105 # dane testowe, nie sekret
     )
     assert short_register_response.status_code == 400
     assert "at least 12 characters" in short_register_response.get_json()["error"]
 
-    user = register_user(password="valid-long-password")
+    user = register_user(password="valid-long-password")  # nosec B106 # dane testowe, nie sekret
     short_change_response = client.patch(
         "/api/users/me/password",
         json={
             "current_password": user["password"],
-            "new_password": "1234567",
+            "new_password": "1234567",  # nosec B105 # dane testowe, nie sekret
         },
         headers=user["headers"],
     )

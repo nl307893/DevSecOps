@@ -21,7 +21,7 @@ def upgrade() -> None:
         "('hardware', 'software', 'network', 'access', 'other')"
     )
     op.execute(
-        """
+        r"""
         CREATE TABLE users (
             id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
             email TEXT NOT NULL UNIQUE,

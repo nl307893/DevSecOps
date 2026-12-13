@@ -17,7 +17,7 @@ from app.auth.service import create_refresh_token
 def test_hash_password_can_be_verified() -> None:
     password_hash = hash_password("correct-password")
 
-    assert password_hash != "correct-password"
+    assert password_hash != "correct-password"  # nosec B105 # dane testowe, nie sekret
     assert verify_password("correct-password", password_hash) is True
 
 
@@ -126,7 +126,7 @@ def test_create_refresh_token_uses_session_and_persists_token(
         token = create_refresh_token(user_id)
 
     refresh_token = session.add.call_args.args[0]
-    assert token == "refresh-token"
+    assert token == "refresh-token"  # nosec B105 # dane testowe, nie sekret
     assert refresh_token.user_id == user_id
     assert refresh_token.expires_at is not None
     session.commit.assert_called_once_with()

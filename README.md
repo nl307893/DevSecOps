@@ -376,6 +376,67 @@ lokalizacja pliku:
 .github\workflows\tests.yml
 ```
 
+## Kontrola bezpieczeństwa
+
+### Wykorzystane narzędzie
+
+- **Bandit** `1.9.4`: linter bezpieczeństwa (statyczna analiza kodu Pythona).
+  Wykrywa m.in. sekrety wpisane w kod, niebezpieczne wywołania `subprocess`,
+  słabą kryptografię i ryzykowne konstrukcje (`eval`, `pickle`, `assert` w kodzie
+  produkcyjnym).
+
+Wersje narzędzi są w pliku `requirements-security.txt`, a konfiguracja Bandit
+w `pyproject.toml` (sekcja `[tool.bandit.assert_used]`).
+
+### Co jest analizowane
+
+- `app/`: kod aplikacji Flask (API, uwierzytelnianie, modele),
+- `db/`: migracje Alembic, seed i skrypty administracyjne,
+- `tests/`: testy (reguła B101 `assert` jest pominięta tylko tutaj, bo wymaga
+  jej pytest),
+- `run.py`: skrypt startowy.
+
+Frontend (`frontend/`) nie jest analizowany przez Bandit, bo Bandit obsługuje
+tylko Pythona.
+
+### Uruchomienie analizy
+
+Instalacja (jednorazowo):
+
+```powershell
+.venv\Scripts\python.exe -m pip install -r requirements-security.txt
+```
+
+Skan:
+
+```powershell
+.venv\Scripts\python.exe -m bandit -c pyproject.toml -r app db tests run.py
+```
+
+Kod wyjścia `0` oznacza brak zgłoszeń. Każde zgłoszenie kończy się kodem `1`.
+
+### Wyciszanie zgłoszeń
+
+Fałszywe alarmy wycisza się pojedynczo, w konkretnej linii i z podaniem reguły
+oraz uzasadnienia:
+
+```python
+token_type="Bearer",  # nosec B106 # typ tokena OAuth2, nie haslo
+```
+
+Nie wycisza się całych reguł dla kodu aplikacji. Każde wyciszenie jest opisane
+w raporcie `SECURITY_REPORT.md`.
+
+### Raport
+
+Wyniki analizy, decyzje i sposób weryfikacji dla każdego zgłoszenia są w pliku
+`SECURITY_REPORT.md`.
+
+### Uruchamianie w CI
+
+Na razie analiza jest uruchamiana ręcznie (lokalnie). Integracja z pipeline
+GitHub Actions zostanie dodana w kolejnym kroku etapu 5.
+
 ## Zatrzymanie
 
 Zatrzymanie kontenera:

@@ -129,7 +129,7 @@ def refresh():
     return jsonify(
         access_token=create_access_token(row.id, row.role.value),
         refresh_token=new_refresh_token,
-        token_type="Bearer",
+        token_type="Bearer",  # nosec B106 # typ tokena OAuth2, nie haslo
     )
 
 
@@ -144,5 +144,5 @@ def _tokens(user: User) -> tuple:
     return jsonify(
         access_token=create_access_token(user.id, user.role.value),
         refresh_token=create_refresh_token(user.id),
-        token_type="Bearer",
+        token_type="Bearer",  # nosec B106 # typ tokena OAuth2, nie haslo
     )

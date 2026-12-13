@@ -19,7 +19,7 @@ def test_register_user_with_valid_email_persists_hashed_password(
     db_app: Flask, client: FlaskClient
 ) -> None:
     email = f"valid-{uuid4()}@example.com"
-    password = "correct-password"
+    password = "correct-password"  # nosec B105 # dane testowe, nie sekret
 
     response = client.post(
         "/api/auth/register",
@@ -45,7 +45,7 @@ def test_register_user_with_invalid_email_is_rejected_and_not_saved(
 ) -> None:
     response = client.post(
         "/api/auth/register",
-        json={"email": "invalid-email", "password": "correct-password"},
+        json={"email": "invalid-email", "password": "correct-password"},  # nosec B105 # dane testowe, nie sekret
     )
 
     assert response.status_code == 400
@@ -200,8 +200,8 @@ def test_registration_is_limited_per_ip(client: FlaskClient) -> None:
 @pytest.mark.parametrize(
     "body",
     [
-        {"email": 123, "password": "correct-password"},
-        {"email": "a@example.com", "password": 123},
+        {"email": 123, "password": "correct-password"},  # nosec B105 # dane testowe, nie sekret
+        {"email": "a@example.com", "password": 123},  # nosec B105 # dane testowe, nie sekret
         ["not", "an", "object"],
     ],
 )

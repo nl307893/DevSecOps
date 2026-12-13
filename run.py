@@ -1,4 +1,4 @@
-import subprocess
+import subprocess  # nosec B404 # stale argumenty, bez shell
 import sys
 import venv
 from pathlib import Path
@@ -23,7 +23,7 @@ def main() -> None:
         venv.EnvBuilder(with_pip=True).create(VENV_DIR)
 
     print("Instalowanie zależności...")
-    subprocess.check_call(
+    subprocess.check_call(  # nosec B603 # stale argumenty, bez shell
         [
             str(venv_python),
             "-m",
@@ -37,7 +37,7 @@ def main() -> None:
     )
 
     print("Uruchamianie aplikacji pod adresem http://127.0.0.1:5000")
-    subprocess.check_call(
+    subprocess.check_call(  # nosec B603 # stale argumenty, bez shell
         [str(venv_python), "-m", "flask", "--app", "app", "run"],
         cwd=ROOT_DIR,
     )

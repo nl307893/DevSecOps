@@ -18,13 +18,13 @@ def test_seed_creates_all_entities_idempotently(db_app: Flask) -> None:
     with db_app.app_context():
         seed_test_data(
             client_email=client_email,
-            client_password="client-password",
+            client_password="client-password",  # nosec B106 # dane testowe, nie sekret
             technician_email=technician_email,
             technician_password="technician-password",
         )
         seed_test_data(
             client_email=client_email,
-            client_password="client-password",
+            client_password="client-password",  # nosec B106 # dane testowe, nie sekret
             technician_email=technician_email,
             technician_password="technician-password",
         )

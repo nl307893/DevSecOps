@@ -29,7 +29,7 @@ def postgres_url() -> Generator[str, None, None]:
                 "TESTING": True,
                 "DATABASE_URL": url,
                 "INIT_DB": True,
-                "SECRET_KEY": "integration-test-secret",
+                "SECRET_KEY": "integration-test-secret",  # nosec B105 # dane testowe, nie sekret
             }
         )
         assert app is not None
@@ -44,7 +44,7 @@ def unit_app() -> Flask:
             "TESTING": True,
             "INIT_DB": False,
             "DATABASE_URL": "postgresql://unused",
-            "SECRET_KEY": "unit-test-secret",
+            "SECRET_KEY": "unit-test-secret",  # nosec B105 # dane testowe, nie sekret
         }
     )
 
@@ -62,7 +62,7 @@ def db_app(postgres_url: str) -> Generator[Flask, None, None]:
             "TESTING": True,
             "DATABASE_URL": postgres_url,
             "INIT_DB": False,
-            "SECRET_KEY": "integration-test-secret",
+            "SECRET_KEY": "integration-test-secret",  # nosec B105 # dane testowe, nie sekret
         }
     )
     with app.app_context():
@@ -95,7 +95,7 @@ def client(db_app: Flask) -> FlaskClient:
 def register_user(client: FlaskClient) -> Callable[..., dict]:
     """Register a client user via API and return auth headers and credentials."""
 
-    def _register(
+    def _register(  # nosec B107 # dane testowe, nie sekret
         email: str | None = None,
         password: str = "correct-password",
     ) -> dict:
