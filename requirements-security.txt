@@ -1,2 +1,12 @@
 # Narzędzia do kontroli bezpieczeństwa kodu
+
+# Backend (Python) - instalacja: pip install -r requirements-security.txt
 bandit==1.9.4
+
+# Frontend (TypeScript/React) - pakiety npm, przypięte w frontend/package.json
+# (devDependencies), instalacja: cd frontend; npm ci
+# eslint==9.39.5
+# typescript-eslint==8.75.0
+# eslint-plugin-security==4.2.1
+# eslint-plugin-no-unsanitized==4.1.5
+# eslint-plugin-react==7.37.5

@@ -1,5 +1,13 @@
 # Raport z kontroli bezpieczeństwa – linter bezpieczeństwa
 
+Raport obejmuje dwie części projektu:
+
+1. **Backend (Python)** – Bandit,
+2. **Frontend (TypeScript/React)** – ESLint z wtyczkami bezpieczeństwa (sekcja
+   [Frontend](#frontend--eslint)).
+
+## Backend – Bandit
+
 **Data:** 2026-12-13  
 **Narzędzie:** Bandit `1.9.4` (linter bezpieczeństwa dla Pythona, `requirements-security.txt`)  
 **Środowisko:** Windows, Python `3.15.0`  
@@ -93,8 +101,63 @@ test` dla pozostałych linii instrukcji wielolinijkowych, w których jest
 wyciszone zgłoszenie. To komunikaty diagnostyczne narzędzia; nie są zgłoszeniami
 i nie wpływają na wynik ani kod wyjścia.
 
-## Poza zakresem
+---
 
-- Frontend (`frontend/`, TypeScript/React). Bandit analizuje tylko Pythona;
-  frontend wymaga osobnego lintera (np. ESLint z wtyczką bezpieczeństwa).
-- Skanowanie zależności (SCA) oraz integracja z CI to osobne zadania etapu 5.
+## Frontend – ESLint
+
+**Data:** 2026-12-13  
+**Środowisko:** Windows, Node.js `24.22.0`, npm `11.19.1`  
+**Zakres:** `frontend/` – 25 plików (`src/**/*.ts(x)`, `vite.config.ts`, `eslint.config.js`); pomijane `dist/`, `node_modules/`  
+**Konfiguracja:** `frontend/eslint.config.js`  
+**Polecenie:**
+
+```powershell
+cd frontend
+npm run lint:security   # = eslint . --max-warnings 0
+```
+
+### Narzędzia i reguły
+
+| Pakiet | Wersja | Co sprawdza |
+|---|---|---|
+| `eslint` | 9.39.5 | Silnik lintera + reguły wbudowane: `no-eval`, `no-implied-eval`, `no-new-func`, `no-script-url` |
+| `eslint-plugin-security` | 4.2.1 | Konfiguracja `recommended`: m.in. `detect-object-injection`, `detect-non-literal-regexp` (ReDoS), `detect-eval-with-expression`, `detect-unsafe-regex`, `detect-possible-timing-attacks` |
+| `eslint-plugin-no-unsanitized` | 4.1.5 | Konfiguracja `recommended`: przypisania do `innerHTML`/`outerHTML` i wywołania `insertAdjacentHTML`, `document.write` (XSS w DOM) |
+| `eslint-plugin-react` | 7.37.5 | Tylko reguły bezpieczeństwa: `no-danger` (`dangerouslySetInnerHTML`), `no-danger-with-children`, `jsx-no-script-url`, `jsx-no-target-blank` (tabnabbing), `no-find-dom-node`, `iframe-missing-sandbox` |
+| `typescript-eslint` | 8.75.0 | Parser – pozwala ESLint czytać pliki `.ts`/`.tsx` (sam nie zgłasza problemów) |
+
+Reguły stylu i jakości kodu są celowo wyłączone – konfiguracja służy wyłącznie
+kontroli bezpieczeństwa. Opcja `reportUnusedDisableDirectives: "error"` zgłasza
+każde zbędne wyciszenie (`eslint-disable`), a `--max-warnings 0` sprawia, że
+ostrzeżenia z `eslint-plugin-security` także kończą skan kodem `1`.
+
+### Wynik
+
+| | Wynik |
+|---|---:|
+| Przeanalizowane pliki | 25 |
+| Zgłoszenia (error) | 0 |
+| Zgłoszenia (warning) | 0 |
+| Wyciszenia (`eslint-disable`) | 0 |
+| Kod wyjścia | 0 |
+
+ESLint nie zgłosił żadnego problemu w kodzie frontendu, więc tabela zgłoszeń dla
+tej części jest pusta. Frontend wyświetla dane z API wyłącznie przez JSX
+(React automatycznie escapuje tekst), nie używa `dangerouslySetInnerHTML`,
+`innerHTML`, `eval` ani dynamicznych wyrażeń regularnych.
+
+### Kontrola działania reguł
+
+Brak zgłoszeń mógłby oznaczać źle skonfigurowany linter, dlatego sprawdzono go
+tymczasowym plikiem `src/__canary.tsx` z celowo niebezpiecznym kodem (plik
+usunięto po teście). ESLint zgłosił 9 problemów – każda grupa reguł działa:
+
+| Wzorzec w pliku testowym | Reguła, która zgłosiła |
+|---|---|
+| `document.body.innerHTML = html` | `no-unsanitized/property` |
+| `eval(html)` | `no-eval`, `security/detect-eval-with-expression` |
+| `o[k]` (klucz od użytkownika) | `security/detect-object-injection` |
+| `new RegExp(k)` | `security/detect-non-literal-regexp` |
+| `<a href="javascript:..." target="_blank">` | `react/jsx-no-script-url`, `no-script-url`, `react/jsx-no-target-blank` |
+| `dangerouslySetInnerHTML` | `react/no-danger` |
+

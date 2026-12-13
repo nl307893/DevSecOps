@@ -378,15 +378,23 @@ lokalizacja pliku:
 
 ## Kontrola bezpieczeństwa
 
-### Wykorzystane narzędzie
+### Wykorzystane narzędzia
 
-- **Bandit** `1.9.4`: linter bezpieczeństwa (statyczna analiza kodu Pythona).
-  Wykrywa m.in. sekrety wpisane w kod, niebezpieczne wywołania `subprocess`,
-  słabą kryptografię i ryzykowne konstrukcje (`eval`, `pickle`, `assert` w kodzie
-  produkcyjnym).
+- **Bandit** `1.9.4` (backend): linter bezpieczeństwa (statyczna analiza kodu
+  Pythona). Wykrywa m.in. sekrety wpisane w kod, niebezpieczne wywołania
+  `subprocess`, słabą kryptografię i ryzykowne konstrukcje (`eval`, `pickle`,
+  `assert` w kodzie produkcyjnym).
+- **ESLint** `9.39.5` (frontend) z wtyczkami bezpieczeństwa:
+  `eslint-plugin-security`, `eslint-plugin-no-unsanitized` (XSS w DOM) oraz
+  regułami bezpieczeństwa z `eslint-plugin-react` (`dangerouslySetInnerHTML`,
+  `javascript:` w linkach, `target="_blank"`). Parser `typescript-eslint`
+  pozwala analizować pliki `.ts`/`.tsx`. Włączone są tylko reguły
+  bezpieczeństwa, bez reguł stylu.
 
-Wersje narzędzi są w pliku `requirements-security.txt`, a konfiguracja Bandit
-w `pyproject.toml` (sekcja `[tool.bandit.assert_used]`).
+Wersje narzędzi są w pliku `requirements-security.txt` (pakiety npm są tam
+wypisane jako komentarz, a przypięte w `frontend/package.json`). Konfiguracja
+Bandit jest w `pyproject.toml` (sekcja `[tool.bandit.assert_used]`), a ESLint
+w `frontend/eslint.config.js`.
 
 ### Co jest analizowane
 
@@ -396,8 +404,8 @@ w `pyproject.toml` (sekcja `[tool.bandit.assert_used]`).
   jej pytest),
 - `run.py`: skrypt startowy.
 
-Frontend (`frontend/`) nie jest analizowany przez Bandit, bo Bandit obsługuje
-tylko Pythona.
+- `frontend/`: kod React/TypeScript (`src/`, `vite.config.ts`) analizowany
+  przez ESLint; pomijane są `dist/` i `node_modules/`.
 
 ### Uruchomienie analizy
 
@@ -405,15 +413,27 @@ Instalacja (jednorazowo):
 
 ```powershell
 .venv\Scripts\python.exe -m pip install -r requirements-security.txt
+cd frontend
+npm ci
+cd ..
 ```
 
-Skan:
+Skan backendu:
 
 ```powershell
 .venv\Scripts\python.exe -m bandit -c pyproject.toml -r app db tests run.py
 ```
 
-Kod wyjścia `0` oznacza brak zgłoszeń. Każde zgłoszenie kończy się kodem `1`.
+Skan frontendu:
+
+```powershell
+cd frontend
+npm run lint:security
+```
+
+W obu przypadkach kod wyjścia `0` oznacza brak zgłoszeń, a każde zgłoszenie
+kończy się kodem `1` (we frontendzie także ostrzeżenia, dzięki
+`--max-warnings 0`).
 
 ### Wyciszanie zgłoszeń
 
@@ -423,6 +443,10 @@ oraz uzasadnienia:
 ```python
 token_type="Bearer",  # nosec B106 # typ tokena OAuth2, nie haslo
 ```
+
+We frontendzie analogicznie służy do tego komentarz
+`// eslint-disable-next-line <reguła> -- uzasadnienie`; zbędne wyciszenie jest
+zgłaszane jako błąd.
 
 Nie wycisza się całych reguł dla kodu aplikacji. Każde wyciszenie jest opisane
 w raporcie `SECURITY_REPORT.md`.
