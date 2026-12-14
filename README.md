@@ -390,6 +390,11 @@ lokalizacja pliku:
   `javascript:` w linkach, `target="_blank"`). Parser `typescript-eslint`
   pozwala analizować pliki `.ts`/`.tsx`. Włączone są tylko reguły
   bezpieczeństwa, bez reguł stylu.
+- **pip-audit** `2.10.1` (backend, SCA): porównuje biblioteki z
+  `requirements.txt` i `requirements-dev.txt` (także przechodnie) z bazami
+  podatności PyPI Advisory i OSV.
+- **npm audit** (frontend, SCA, wbudowany w npm): porównuje pakiety z
+  `frontend/package-lock.json` z bazą GitHub Advisory.
 
 Wersje narzędzi są w pliku `requirements-security.txt` (pakiety npm są tam
 wypisane jako komentarz, a przypięte w `frontend/package.json`). Konfiguracja
@@ -406,6 +411,13 @@ w `frontend/eslint.config.js`.
 
 - `frontend/`: kod React/TypeScript (`src/`, `vite.config.ts`) analizowany
   przez ESLint; pomijane są `dist/` i `node_modules/`.
+
+Narzędzia SCA analizują zależności (biblioteki), a nie kod projektu:
+
+- backend: `requirements.txt` (zależności aplikacji) i `requirements-dev.txt`
+  (narzędzia testowe),
+- frontend: `frontend/package-lock.json` (dokładne wersje wszystkich pakietów
+  npm).
 
 ### Uruchomienie analizy
 
@@ -431,9 +443,19 @@ cd frontend
 npm run lint:security
 ```
 
-W obu przypadkach kod wyjścia `0` oznacza brak zgłoszeń, a każde zgłoszenie
-kończy się kodem `1` (we frontendzie także ostrzeżenia, dzięki
-`--max-warnings 0`).
+Skan zależności (SCA):
+
+```powershell
+.venv\Scripts\python.exe -m pip_audit -r requirements.txt
+.venv\Scripts\python.exe -m pip_audit -r requirements-dev.txt
+cd frontend
+npm audit
+cd ..
+```
+
+We wszystkich przypadkach kod wyjścia `0` oznacza brak zgłoszeń, a każde
+zgłoszenie kończy się kodem `1` (we frontendzie także ostrzeżenia ESLint,
+dzięki `--max-warnings 0`).
 
 ### Wyciszanie zgłoszeń
 
@@ -450,6 +472,11 @@ zgłaszane jako błąd.
 
 Nie wycisza się całych reguł dla kodu aplikacji. Każde wyciszenie jest opisane
 w raporcie `SECURITY_REPORT.md`.
+
+Podatności w zależnościach usuwa się przez aktualizację biblioteki. Jeśli
+poprawki nie ma, można wyciszyć jedną konkretną podatność
+(`pip-audit --ignore-vuln <ID>`) z uzasadnieniem
+w raporcie. Obecnie żadna podatność nie jest wyciszona.
 
 ### Raport
 

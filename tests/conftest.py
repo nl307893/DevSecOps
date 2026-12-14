@@ -29,7 +29,7 @@ def postgres_url() -> Generator[str, None, None]:
                 "TESTING": True,
                 "DATABASE_URL": url,
                 "INIT_DB": True,
-                "SECRET_KEY": "integration-test-secret",  # nosec B105 # dane testowe, nie sekret
+                "SECRET_KEY": "integration-test-secret-min-32-bytes-long",  # nosec B105 # dane testowe, nie sekret
             }
         )
         assert app is not None
@@ -44,7 +44,7 @@ def unit_app() -> Flask:
             "TESTING": True,
             "INIT_DB": False,
             "DATABASE_URL": "postgresql://unused",
-            "SECRET_KEY": "unit-test-secret",  # nosec B105 # dane testowe, nie sekret
+            "SECRET_KEY": "unit-test-secret-min-32-bytes-long",  # nosec B105 # dane testowe, nie sekret
         }
     )
 
@@ -62,7 +62,7 @@ def db_app(postgres_url: str) -> Generator[Flask, None, None]:
             "TESTING": True,
             "DATABASE_URL": postgres_url,
             "INIT_DB": False,
-            "SECRET_KEY": "integration-test-secret",  # nosec B105 # dane testowe, nie sekret
+            "SECRET_KEY": "integration-test-secret-min-32-bytes-long",  # nosec B105 # dane testowe, nie sekret
         }
     )
     with app.app_context():

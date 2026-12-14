@@ -1,10 +1,11 @@
-# Raport z kontroli bezpieczeństwa – linter bezpieczeństwa
+# Raport z kontroli bezpieczeństwa
 
-Raport obejmuje dwie części projektu:
+Raport obejmuje dwa rodzaje analizy dla obu części projektu:
 
-1. **Backend (Python)** – Bandit,
-2. **Frontend (TypeScript/React)** – ESLint z wtyczkami bezpieczeństwa (sekcja
-   [Frontend](#frontend--eslint)).
+| | Linter bezpieczeństwa | SCA (analiza zależności) |
+|---|---|---|
+| **Backend (Python)** | Bandit ([sekcja](#backend--bandit)) | pip-audit ([sekcja](#sca--analiza-zależności)) |
+| **Frontend (TypeScript/React)** | ESLint ([sekcja](#frontend--eslint)) | npm audit ([sekcja](#sca--analiza-zależności)) |
 
 ## Backend – Bandit
 
@@ -161,3 +162,73 @@ usunięto po teście). ESLint zgłosił 9 problemów – każda grupa reguł dzi
 | `<a href="javascript:..." target="_blank">` | `react/jsx-no-script-url`, `no-script-url`, `react/jsx-no-target-blank` |
 | `dangerouslySetInnerHTML` | `react/no-danger` |
 
+
+---
+
+## SCA – analiza zależności
+
+**Data:** 2026-12-14  
+**Narzędzia:**
+
+| Narzędzie | Wersja | Część | Co skanuje |
+|---|---|---|---|
+| `pip-audit` | 2.10.1 | backend | `requirements.txt` i `requirements-dev.txt` wraz z zależnościami przechodnimi; bazy PyPI Advisory (PYSEC) i OSV/GitHub (GHSA) |
+| `npm audit` | wbudowany w npm 11.19.1 | frontend | `frontend/package-lock.json` (wszystkie zależności, także przechodnie i deweloperskie); baza GitHub Advisory |
+
+**Polecenia:**
+
+```powershell
+.venv\Scripts\python.exe -m pip_audit -r requirements.txt
+.venv\Scripts\python.exe -m pip_audit -r requirements-dev.txt
+cd frontend
+npm audit
+```
+
+### Podsumowanie
+
+| | Przed | Po |
+|---|---:|---:|
+| `pip-audit` – `requirements.txt` | 26 wpisów (19 unikalnych podatności w 3 pakietach) | 0 |
+| `pip-audit` – `requirements-dev.txt` (dodatkowo) | 2 wpisy (1 unikalna podatność w 1 pakiecie) | 0 |
+| `npm audit` – `frontend/package-lock.json` | 2 pakiety (4 podatności: 1 high, 3 moderate) | 0 |
+| Wyciszone podatności | – | 0 |
+
+`pip-audit` wypisuje tę samą podatność dwa razy, gdy występuje w dwóch bazach
+(PYSEC i GHSA) – w tabeli każda podatność występuje raz. Żadnej podatności nie
+wyciszono: wszystkie zostały usunięte przez aktualizację bibliotek.
+
+### Tabela zgłoszeń
+
+| Lp. | Narzędzie | Identyfikator | Miejsce występowania | Opis ryzyka | Podjęta decyzja | Sposób weryfikacji |
+|---:|---|---|---|---|---|---|
+| 1 | pip-audit | PYSEC-2026-2151 / CVE-2026-27205 / GHSA-68rp-wp8r-4726 | `Flask==3.1.1` (`requirements.txt`) | Przy niektórych odwołaniach do obiektu `session` (np. operator `in`) Flask nie ustawia nagłówka `Vary: Cookie`, więc cache pośredniczący może zwrócić odpowiedź jednego użytkownika innemu. Aplikacja używa JWT w nagłówku, a nie sesji Flask, więc ryzyko jest niskie. | Aktualizacja biblioteki do `Flask==3.1.3`. | `pip-audit -r requirements.txt` – brak podatności; `pytest` 30/30. |
+| 2 | pip-audit | PYSEC-2026-2270 / CVE-2026-28684 / GHSA-mf9w-mj56-hr94 | `python-dotenv==1.1.0` (`requirements.txt`) | `set_key()`/`unset_key()` podążają za dowiązaniami symbolicznymi przy zapisie `.env` – lokalny atakujący może nadpisać dowolny plik. Aplikacja używa tylko `load_dotenv()` (odczyt), więc ryzyko jest niskie. | Aktualizacja biblioteki do `python-dotenv==1.2.4`. | Jak w poz. 1. |
+| 3 | pip-audit | PYSEC-2026-120 / CVE-2026-32597 / GHSA-752w-5fwx-jx9f | `PyJWT==2.10.1` (`requirements.txt`) | PyJWT nie sprawdza nagłówka `crit` (RFC 7515) i akceptuje tokeny z nieznanymi rozszerzeniami krytycznymi. | Aktualizacja biblioteki do `PyJWT==2.15.1` (poz. 3–19). | Jak w poz. 1; testy JWT (`test_unit.py`, `test_auth.py`) przechodzą. |
+| 4 | pip-audit | PYSEC-2025-183 / CVE-2025-45768 | `PyJWT==2.10.1` | „Słabe szyfrowanie” – brak wymuszenia minimalnej długości klucza HMAC. Podatność kwestionowana przez autorów biblioteki (długość klucza wybiera aplikacja); brak wersji z poprawką w bazie. | Aktualizacja do `PyJWT==2.15.1` – wpis dotyczy tylko wersji 2.10.1, a nowa wersja ostrzega (`InsecureKeyLengthWarning`) o kluczach < 32 bajtów. Dzięki temu ostrzeżeniu wydłużono klucze `SECRET_KEY` w testach (`tests/conftest.py`, `tests/test_unit.py`) do ≥ 32 bajtów. | `pip-audit` – brak wpisu; `pytest` bez `InsecureKeyLengthWarning`. |
+| 5 | pip-audit | PYSEC-2026-179 / CVE-2026-48526 / GHSA-xgmm-8j9v-c9wx | `PyJWT==2.10.1` | Pomylenie algorytmów: przy dopuszczeniu jednocześnie HMAC i algorytmu asymetrycznego klucz publiczny może posłużyć jako sekret HMAC (podrobienie tokena). Aplikacja dopuszcza wyłącznie `HS256` (`app/auth/service.py:55`), więc nie jest podatna. | Aktualizacja do `PyJWT==2.15.1`. | Jak w poz. 3. |
+| 6 | pip-audit | PYSEC-2026-175 / CVE-2026-48522 / GHSA-993g-76c3-p5m4 | `PyJWT==2.10.1` | `PyJWKClient` przekazuje URI do `urlopen()` bez ograniczenia schematów (`file:`, `ftp:`, `data:`) – SSRF / odczyt plików. Aplikacja nie używa `PyJWKClient`. | Aktualizacja do `PyJWT==2.15.1`. | Jak w poz. 3. |
+| 7 | pip-audit | PYSEC-2026-177 / CVE-2026-48524 / GHSA-fhv5-28vv-h8m8 | `PyJWT==2.10.1` | `PyJWKClient` pobiera JWKS dla każdego nieznanego `kid` bez limitu – DoS przez zalew zapytań. Nie dotyczy (brak `PyJWKClient`). | Aktualizacja do `PyJWT==2.15.1`. | Jak w poz. 3. |
+| 8 | pip-audit | PYSEC-2026-178 / CVE-2026-48525 / GHSA-w7vc-732c-9m39 | `PyJWT==2.10.1` | Tokeny z `b64: false` (RFC 7797) – zbędne dekodowanie dużego payloadu przed walidacją (zużycie zasobów). | Aktualizacja do `PyJWT==2.15.1`. | Jak w poz. 3. |
+| 9 | pip-audit | PYSEC-2026-176 / CVE-2026-48523 / GHSA-jq35-7prp-9v3f | `PyJWT==2.10.1` | Obejście listy dozwolonych algorytmów przy weryfikacji kluczem `PyJWK`. Aplikacja przekazuje klucz jako tekst, nie `PyJWK`. | Aktualizacja do `PyJWT==2.15.1`. | Jak w poz. 3. |
+| 10 | pip-audit | PYSEC-2026-4145 / CVE-2026-102268 / GHSA-ffc3-869f-jxw9 | `PyJWT==2.10.1` | Pomylenie algorytmów przy kluczu PEM i liście mieszającej HMAC z algorytmem asymetrycznym. Nie dotyczy (tylko `HS256`). | Aktualizacja do `PyJWT==2.15.1`. | Jak w poz. 3. |
+| 11 | pip-audit | PYSEC-2026-4149 / CVE-2026-102271 / GHSA-p4g4-x82p-q773 | `PyJWT==2.10.1` | Klucz asymetryczny w formacie DER omija blokadę użycia go jako sekretu HMAC. Nie dotyczy (tylko `HS256`, sekret tekstowy). | Aktualizacja do `PyJWT==2.15.1`. | Jak w poz. 3. |
+| 12 | pip-audit | PYSEC-2026-4152 / CVE-2026-102274 / GHSA-w6j9-cwv2-h6wq | `PyJWT==2.10.1` | Jeden uszkodzony klucz RSA w zbiorze JWK przerywa parsowanie całego zbioru (DoS). Nie dotyczy (brak JWKS). | Aktualizacja do `PyJWT==2.15.1`. | Jak w poz. 3. |
+| 13 | pip-audit | PYSEC-2026-4144 / CVE-2026-102267 / GHSA-9v7f-9g4p-ffgj | `PyJWT==2.10.1` | `PyJWKClient` podąża za przekierowaniami HTTP bez walidacji hosta. Nie dotyczy (brak `PyJWKClient`). | Aktualizacja do `PyJWT==2.15.1`. | Jak w poz. 3. |
+| 14 | pip-audit | PYSEC-2026-4148 / CVE-2026-102270 / GHSA-jwrc-g2q2-pq5p | `PyJWT==2.10.1` | ReDoS w `is_pem_format` – duże zużycie CPU dla spreparowanego certyfikatu. | Aktualizacja do `PyJWT==2.15.1`. | Jak w poz. 3. |
+| 15 | pip-audit | PYSEC-2026-4140 / CVE-2026-101917 / GHSA-2gx3-rcp4-g85q | `PyJWT==2.10.1` | Niepełna poprawka CVE-2026-48524 – nadal brak limitu zapytań JWKS w `PyJWKClient`. Nie dotyczy (brak `PyJWKClient`). | Aktualizacja do `PyJWT==2.15.1`. | Jak w poz. 3. |
+| 16 | pip-audit | PYSEC-2026-4141 / CVE-2026-101918 / GHSA-42vr-xj54-vc7v | `PyJWT==2.10.1` | `get_signing_key_from_jwt` parsuje niezweryfikowany payload przed sprawdzeniem podpisu (DoS dużym JSON-em). Nie dotyczy (brak `PyJWKClient`). | Aktualizacja do `PyJWT==2.15.1`. | Jak w poz. 3. |
+| 17 | pip-audit | PYSEC-2026-4147 / CVE-2026-102269 / GHSA-hxm8-2xgr-2p9m | `PyJWT==2.10.1` | PyJWT akceptuje znaki spoza alfabetu Base64URL w podpisie – ten sam token ma wiele postaci, co pozwala ominąć listy unieważnionych tokenów oparte na hashu tokena. Aplikacja unieważnia refresh tokeny (losowe, nie JWT), więc ryzyko jest niskie. | Aktualizacja do `PyJWT==2.15.1`. | Jak w poz. 3. |
+| 18 | pip-audit | PYSEC-2026-4183 / CVE-2026-102275 / GHSA-x33g-cr3x-6449 | `PyJWT==2.10.1` | Import prywatnego klucza OKP (EdDSA) nie sprawdza zgodności części `x` i `d`. Nie dotyczy (brak EdDSA). | Aktualizacja do `PyJWT==2.15.1`. | Jak w poz. 3. |
+| 19 | pip-audit | GHSA-pxh4-856f-4h89 | `PyJWT==2.10.1` | `HMACAlgorithm.from_jwk` akceptuje pusty klucz `k` – podpis HMAC z pustym kluczem przechodzi weryfikację. Nie dotyczy (brak JWK). | Aktualizacja do `PyJWT==2.15.1`. | Jak w poz. 3. |
+| 20 | pip-audit | PYSEC-2026-1845 / CVE-2025-71176 / GHSA-6w46-j5rx-g56g | `pytest==8.3.5` (`requirements-dev.txt`) | Na systemach UNIX pytest używa przewidywalnego katalogu `/tmp/pytest-of-{user}` – inny lokalny użytkownik może spowodować DoS lub eskalację uprawnień. Dotyczy maszyn deweloperskich i runnera CI, nie aplikacji. | Aktualizacja biblioteki do `pytest==9.0.3` (nowa wersja główna). | `pip-audit -r requirements-dev.txt` – brak podatności; `pytest` 30/30 na nowej wersji. |
+| 21 | npm audit | GHSA-x8j4-g9rr-8j87 (high) | `react-router@6.30.6` (zależność `react-router-dom@6.30.6`, `frontend/package-lock.json`) | Wielomianowy ReDoS w `matchPath`/`matchRoutes` przy obsłudze końcowych ukośników – długi adres URL może zablokować kartę przeglądarki. | Aktualizacja biblioteki `react-router-dom` do `^7.18.7` (poz. 21–24). Poprawka istnieje tylko w v7, więc wymagała zmiany wersji głównej; API użyte w projekcie (`BrowserRouter`, `Routes`, `Route`, `Link`, `NavLink`, `Navigate`, `Outlet`, `useNavigate`, `useParams`) działa w v7 bez zmian w kodzie. | `npm audit` – 0 podatności; `npm run build` (TypeScript + Vite) bez błędów; `npm run lint:security` – 0 zgłoszeń; test w przeglądarce (Playwright, API zamockowane): 9 tras renderuje się poprawnie, strażnicy ról i przekierowania działają, nawigacja `<Link>` działa, brak błędów w konsoli. |
+| 22 | npm audit | GHSA-wrjc-x8rr-h8h6 (moderate) | `react-router@6.30.6` | Open redirect przez ukośnik wsteczny w `<Link>` i `useNavigate` (obejście poprawki CVE-2025-68470). Ścieżki w aplikacji są stałe, ale aktualizacja usuwa ryzyko. | Jak w poz. 21. | Jak w poz. 21. |
+| 23 | npm audit | GHSA-7m2v-44vx-v55w (moderate) | `react-router@6.30.6` | Open redirect przez znak tabulacji w ścieżkach `redirect()` (obejście normalizacji CVE-2026-53669 / CVE-2026-40181). | Jak w poz. 21. | Jak w poz. 21. |
+| 24 | npm audit | GHSA-337j-9hxr-rhxg (moderate, CVSS 6.1) | `react-router@6.30.6` | Wstrzyknięcie dowolnego konstruktora w `deserializeErrors()` przy hydracji SSR. Aplikacja działa jako SPA bez SSR, więc nie jest podatna. | Jak w poz. 21. | Jak w poz. 21. |
+
+### Uwaga
+
+Aktualizacja PyJWT dodała ostrzeżenie o kluczach HMAC krótszych niż 32 bajty.
+Domyślna wartość `SECRET_KEY` w `app/__init__.py` (`change-me-in-development`,
+24 bajty) służy tylko do pracy lokalnej – w środowisku docelowym `SECRET_KEY`
+w `.env` musi mieć co najmniej 32 bajty.

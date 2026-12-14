@@ -136,8 +136,8 @@ def test_create_refresh_token_uses_session_and_persists_token(
 @pytest.mark.parametrize(
     ("secret", "exp_delta"),
     [
-        ("unit-test-secret", timedelta(minutes=-1)),
-        ("wrong-unit-test-secret", timedelta(minutes=15)),
+        ("unit-test-secret-min-32-bytes-long", timedelta(minutes=-1)),
+        ("wrong-unit-test-secret-min-32-bytes-long", timedelta(minutes=15)),
     ],
 )
 def test_login_required_rejects_expired_or_invalid_signature_token(
