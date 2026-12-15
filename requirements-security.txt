@@ -11,4 +11,4 @@ pip-audit==2.10.1  # SCA - podatności w zależnościach Pythona
 # eslint-plugin-security==4.2.1
 # eslint-plugin-no-unsanitized==4.1.5
 # eslint-plugin-react==7.37.5
-# npm audit - SCA wbudowane w npm 11.19.1 (bez instalacji)
+# npm audit - SCA wbudowane w npm 11.19.1 

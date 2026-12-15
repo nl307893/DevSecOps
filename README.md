@@ -376,14 +376,11 @@ lokalizacja pliku:
 .github\workflows\tests.yml
 ```
 
-## Kontrola bezpieczeństwa
+### Kontrola bezpieczeństwa
 
-### Wykorzystane narzędzia
+#### Wykorzystane narzędzia
 
-- **Bandit** `1.9.4` (backend): linter bezpieczeństwa (statyczna analiza kodu
-  Pythona). Wykrywa m.in. sekrety wpisane w kod, niebezpieczne wywołania
-  `subprocess`, słabą kryptografię i ryzykowne konstrukcje (`eval`, `pickle`,
-  `assert` w kodzie produkcyjnym).
+- **Bandit** `1.9.4` (backend): linter bezpieczeństwa. Wykrywa m.in. sekrety wpisane w kod, niebezpieczne wywołania `subprocess`, słabą kryptografię i ryzykowne konstrukcje (`eval`, `pickle`, `assert` w kodzie produkcyjnym).
 - **ESLint** `9.39.5` (frontend) z wtyczkami bezpieczeństwa:
   `eslint-plugin-security`, `eslint-plugin-no-unsanitized` (XSS w DOM) oraz
   regułami bezpieczeństwa z `eslint-plugin-react` (`dangerouslySetInnerHTML`,
@@ -396,8 +393,7 @@ lokalizacja pliku:
 - **npm audit** (frontend, SCA, wbudowany w npm): porównuje pakiety z
   `frontend/package-lock.json` z bazą GitHub Advisory.
 
-Wersje narzędzi są w pliku `requirements-security.txt` (pakiety npm są tam
-wypisane jako komentarz, a przypięte w `frontend/package.json`). Konfiguracja
+Wersje narzędzi są wpisane poglądowo do pliku `requirements-security.txt`. Konfiguracja
 Bandit jest w `pyproject.toml` (sekcja `[tool.bandit.assert_used]`), a ESLint
 w `frontend/eslint.config.js`.
 
