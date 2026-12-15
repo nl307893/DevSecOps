@@ -99,8 +99,7 @@ błąd w migracji (pozycja 21), który został poprawiony w kodzie.
 
 Uwaga: Bandit 1.9.4 wypisuje ostrzeżenia `nosec encountered (...), but no failed
 test` dla pozostałych linii instrukcji wielolinijkowych, w których jest
-wyciszone zgłoszenie. To komunikaty diagnostyczne narzędzia; nie są zgłoszeniami
-i nie wpływają na wynik ani kod wyjścia.
+wyciszone zgłoszenie. To komunikaty diagnostyczne narzędzia i nie wpływają na wynik ani kod wyjścia.
 
 ---
 

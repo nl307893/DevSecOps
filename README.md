@@ -481,9 +481,25 @@ Wyniki analizy, decyzje i sposób weryfikacji dla każdego zgłoszenia są w pli
 
 ### Uruchamianie w CI
 
-Na razie analiza jest uruchamiana ręcznie (lokalnie). Integracja z pipeline
-GitHub Actions zostanie dodana w kolejnym kroku etapu 5.
+Analiza bezpieczeństwa jest uruchamiana przez GitHub Actions zdefiniowane
+w pliku `.github\workflows\security.yml`. Workflow startuje po pushu lub
+otwarciu pull requesta do gałęzi `main`, co tydzień w poniedziałek o 06:00 UTC
+oraz ręcznie z poziomu GitHub Actions (`workflow_dispatch`).
 
+Skanowanie odbywa się w czterech niezależnych zadaniach:
+
+- **Bandit** analizuje backend: `app/`, `db/`, `tests/` i `run.py`,
+- **pip-audit** sprawdza zależności backendu z `requirements.txt` oraz
+  `requirements-dev.txt`,
+- **ESLint** uruchamia reguły bezpieczeństwa dla frontendu,
+- **npm audit** sprawdza zależności frontendu, zgłaszając podatności od
+  poziomu `moderate`.
+
+Wyniki analizy są zapisywane jako raporty JSON i udostępniane jako artefakty
+danego uruchomienia workflow. Wykryte problemy powodują niepowodzenie
+odpowiedniego zadania. Workflow ma tylko uprawnienie `contents: read`. Otrzymne pliki JSON z przeprowadzonego workflow można znaleźć w folderze `artifacts/`.
+
+Podczas pierwszego uruchomienia otrzymano `warning`: "Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, actions/upload-artifact@v4". Wymienione w komunikacie akcje były napisane pod wcześniejszą wersję Node.js. Warning naprawiono dodając nowsze wersje akcji. 
 ## Zatrzymanie
 
 Zatrzymanie kontenera:
